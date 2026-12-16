@@ -1,0 +1,80 @@
+/* ==========================================================================
+   Estilos complementares para a Calculadora de Média de Tempo em Dias
+   Compatível com hospedagem estática no GitHub Pages
+   ========================================================================== */
+
+:root {
+  --bg-radial-top: rgba(16, 185, 129, 0.08);
+  --bg-radial-bottom: rgba(15, 23, 42, 0.95);
+  --scrollbar-track: #020617;
+  --scrollbar-thumb: #334155;
+  --scrollbar-thumb-hover: #475569;
+}
+
+/* Fundo sutil com profundidade visual */
+.app-body {
+  background-image:
+    radial-gradient(circle at top center, var(--bg-radial-top), transparent 55%),
+    linear-gradient(180deg, #020617 0%, var(--bg-radial-bottom) 100%);
+  overflow-x: hidden;
+}
+
+/* Garante contêiner fluido sem estouro horizontal em telas pequenas */
+.app-container {
+  max-width: min(56rem, 100%);
+}
+
+/* Estilização da barra de rolagem do textarea em navegadores WebKit/Blink */
+.duration-textarea {
+  min-height: 14rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.duration-textarea::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.duration-textarea::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 9999px;
+}
+
+.duration-textarea::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+.duration-textarea::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Animação suave de entrada para o painel de resultados */
+@keyframes resultFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.result-panel:not(.hidden) {
+  animation: resultFadeIn 0.22s ease-out forwards;
+}
+
+/* Respeita preferências de movimento reduzido do sistema operacional */
+@media (prefers-reduced-motion: reduce) {
+  .result-panel:not(.hidden) {
+    animation: none;
+  }
+
+  .generate-btn,
+  .duration-textarea {
+    transition: none;
+  }
+}
