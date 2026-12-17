@@ -1,80 +1,220 @@
-/* ==========================================================================
-   Estilos complementares para a Calculadora de Média de Tempo em Dias
-   Compatível com hospedagem estática no GitHub Pages
-   ========================================================================== */
-
-:root {
-  --bg-radial-top: rgba(16, 185, 129, 0.08);
-  --bg-radial-bottom: rgba(15, 23, 42, 0.95);
-  --scrollbar-track: #020617;
-  --scrollbar-thumb: #334155;
-  --scrollbar-thumb-hover: #475569;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-/* Fundo sutil com profundidade visual */
-.app-body {
-  background-image:
-    radial-gradient(circle at top center, var(--bg-radial-top), transparent 55%),
-    linear-gradient(180deg, #020617 0%, var(--bg-radial-bottom) 100%);
-  overflow-x: hidden;
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  background-color: #f3f5f8;
+  color: #1f2937;
+  min-height: 100vh;
+  padding: 2rem 1rem;
 }
 
-/* Garante contêiner fluido sem estouro horizontal em telas pequenas */
-.app-container {
-  max-width: min(56rem, 100%);
+.container {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
 }
 
-/* Estilização da barra de rolagem do textarea em navegadores WebKit/Blink */
-.duration-textarea {
-  min-height: 14rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+.input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
-.duration-textarea::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+#inputText {
+  width: 100%;
+  min-height: 300px;
+  padding: 1rem 1.15rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #111827;
+  background-color: #ffffff;
+  border: 2px solid #d1d5db;
+  border-radius: 10px;
+  resize: vertical;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.duration-textarea::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-  border-radius: 9999px;
+#inputText:focus {
+  outline: none;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.15);
 }
 
-.duration-textarea::-webkit-scrollbar-thumb {
-  background-color: var(--scrollbar-thumb);
-  border-radius: 9999px;
-  border: 2px solid var(--scrollbar-track);
+#calcBtn {
+  width: 100%;
+  padding: 1.15rem 1.5rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #16a34a;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.1s ease;
 }
 
-.duration-textarea::-webkit-scrollbar-thumb:hover {
-  background-color: var(--scrollbar-thumb-hover);
+#calcBtn:hover {
+  background-color: #15803d;
 }
 
-/* Animação suave de entrada para o painel de resultados */
-@keyframes resultFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+#calcBtn:active {
+  transform: scale(0.99);
 }
 
-.result-panel:not(.hidden) {
-  animation: resultFadeIn 0.22s ease-out forwards;
+.error-msg {
+  padding: 0.85rem 1rem;
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-weight: 500;
 }
 
-/* Respeita preferências de movimento reduzido do sistema operacional */
-@media (prefers-reduced-motion: reduce) {
-  .result-panel:not(.hidden) {
-    animation: none;
-  }
+.hidden {
+  display: none;
+}
 
-  .generate-btn,
-  .duration-textarea {
-    transition: none;
-  }
+.report {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 0.9rem;
+}
+
+.report-header h2 {
+  font-size: 1.25rem;
+  color: #111827;
+}
+
+.badge {
+  background-color: #dcfce7;
+  color: #166534;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.report-table th,
+.report-table td {
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.report-table thead th {
+  background-color: #f9fafb;
+  color: #374151;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.report-table tbody tr:hover {
+  background-color: #f9fafb;
+}
+
+.report-table tbody td:first-child {
+  color: #6b7280;
+  width: 56px;
+}
+
+.report-table tbody td:nth-child(2) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: #111827;
+}
+
+.report-table tbody td:last-child,
+.report-table tfoot td {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.report-table thead th:last-child {
+  text-align: right;
+}
+
+.report-table tfoot th {
+  background-color: #f3f4f6;
+  color: #1f2937;
+  font-weight: 700;
+}
+
+.report-table tfoot td {
+  background-color: #f3f4f6;
+  font-weight: 700;
+  color: #111827;
+}
+
+.highlight-average {
+  margin-top: 0.5rem;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.25);
+}
+
+.highlight-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+
+.highlight-value {
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.highlight-sub {
+  font-size: 0.95rem;
+  opacity: 0.92;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
