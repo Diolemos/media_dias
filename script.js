@@ -1,235 +1,145 @@
-(function () {
-  'use strict';
+const SECONDS_PER_DAY = 86400;
 
-  // Constantes de conversão de tempo para segundos
-  const SECONDS_PER_MINUTE = 60;
-  const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE; // 3.600
-  const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;   // 86.400
+// Captura números SEI no padrão PMJ (ex: 26.0.164293-3) e padrão federal (ex: 00000.000000/2026-00)
+const SEI_REGEX = /\b(?:\d{2}\.\d\.\d{5,7}-\d|\d{5}\.\d{6}\/\d{4}-\d{2})\b/g;
 
-  /**
-   * Expressão regular para extrair durações compostas por combinações opcionais
-   * de dias (d), horas (h), minutos (m) e segundos (s).
-   *
-   * Detalhes da regex:
-   * - (?<![A-Za-z0-9_]) e (?![A-Za-z0-9_]): evitam casamentos no meio de palavras
-   *   ou códigos alfanuméricos.
-   * - (?=\s*\d+\s*[dhms]): garante que ao menos um componente de tempo esteja presente.
-   * - (?:(\d+)\s*d)? : captura dias em grupo 1
-   * - (?:(\d+)\s*h)? : captura horas em grupo 2
-   * - (?:(\d+)\s*m)? : captura minutos em grupo 3
-   * - (?:(\d+)\s*s)? : captura segundos em grupo 4
-   */
-  const DURATION_REGEX =
-    /(?<![A-Za-z0-9_])(?=\s*\d+\s*[dhms])(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?(?![A-Za-z0-9_])/gi;
+// Captura durações no formato Xd Yh Zm Ws (com qualquer combinação presente)
+const DURATION_REGEX =
+  /(?<![A-Za-z0-9_])(?=\d+\s*[dhms])(?:(\d+)\s*d)?(?:\s*(\d+)\s*h)?(?:\s*(\d+)\s*m)?(?:\s*(\d+)\s*s)?(?![A-Za-z0-9_])/gi;
 
-  const formEl = document.getElementById('duration-form');
-  const textareaEl = document.getElementById('input-text');
-  const resultAreaEl = document.getElementById('result-area');
+const inputText = document.getElementById("inputText");
+const calcBtn = document.getElementById("calcBtn");
+const errorMsg = document.getElementById("errorMsg");
+const reportSection = document.getElementById("reportSection");
+const reportCountBadge = document.getElementById("reportCountBadge");
+const processTableBody = document.getElementById("processTableBody");
+const totalProcessesCell = document.getElementById("totalProcessesCell");
+const totalSecondsCell = document.getElementById("totalSecondsCell");
+const totalDaysCell = document.getElementById("totalDaysCell");
+const averageDaysValue = document.getElementById("averageDaysValue");
+const averageFormattedValue = document.getElementById("averageFormattedValue");
 
-  /**
-   * Extrai todas as durações encontradas no texto e converte cada uma em segundos.
-   * @param {string} text
-   * @returns {{ entries: Array<{ raw: string, days: number, hours: number, minutes: number, seconds: number, totalSeconds: number }>, totalSeconds: number }}
-   */
-  function extractDurations(text) {
-    const entries = [];
-    let totalSeconds = 0;
+function formatSecondsToDHMS(totalSeconds) {
+  const rounded = Math.round(totalSeconds);
+  const days = Math.floor(rounded / SECONDS_PER_DAY);
+  const hours = Math.floor((rounded % SECONDS_PER_DAY) / 3600);
+  const minutes = Math.floor((rounded % 3600) / 60);
+  const seconds = rounded % 60;
 
-    // Reinicia lastIndex por segurança em chamadas repetidas com flag /g
-    DURATION_REGEX.lastIndex = 0;
-    let match;
+  return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+}
 
-    while ((match = DURATION_REGEX.exec(text)) !== null) {
-      const rawMatch = match[0].trim();
-      const days = match[1] ? parseInt(match[1], 10) : 0;
-      const hours = match[2] ? parseInt(match[2], 10) : 0;
-      const minutes = match[3] ? parseInt(match[3], 10) : 0;
-      const seconds = match[4] ? parseInt(match[4], 10) : 0;
+function parseProcesses(text) {
+  const seiMatches = [...text.matchAll(SEI_REGEX)].map((match) => ({
+    value: match[0],
+    index: match.index,
+  }));
 
-      if (days === 0 && hours === 0 && minutes === 0 && seconds === 0 && !/\d/.test(rawMatch)) {
-        continue;
+  const durationMatches = [...text.matchAll(DURATION_REGEX)];
+  const records = [];
+  let lastDurationEnd = 0;
+
+  for (const match of durationMatches) {
+    const durationIndex = match.index;
+    const rawTime = match[0].trim();
+
+    const days = parseInt(match[1] || "0", 10);
+    const hours = parseInt(match[2] || "0", 10);
+    const minutes = parseInt(match[3] || "0", 10);
+    const seconds = parseInt(match[4] || "0", 10);
+
+    const totalSeconds =
+      days * SECONDS_PER_DAY + hours * 3600 + minutes * 60 + seconds;
+
+    // Encontra o número SEI mais próximo que antecede este tempo (após o tempo anterior)
+    let matchedSei = null;
+    for (let i = seiMatches.length - 1; i >= 0; i--) {
+      const sei = seiMatches[i];
+      if (sei.index < durationIndex && sei.index >= lastDurationEnd) {
+        matchedSei = sei.value;
+        break;
       }
-
-      const entrySeconds =
-        days * SECONDS_PER_DAY +
-        hours * SECONDS_PER_HOUR +
-        minutes * SECONDS_PER_MINUTE +
-        seconds;
-
-      entries.push({
-        raw: rawMatch,
-        days,
-        hours,
-        minutes,
-        seconds,
-        totalSeconds: entrySeconds
-      });
-
-      totalSeconds += entrySeconds;
     }
 
-    return { entries, totalSeconds };
-  }
-
-  /**
-   * Decompõe um total de segundos em dias inteiros, horas, minutos e segundos.
-   * @param {number} totalSeconds
-   * @returns {{ days: number, hours: number, minutes: number, seconds: number }}
-   */
-  function decomposeSeconds(totalSeconds) {
-    const safeSeconds = Math.max(0, Math.round(totalSeconds));
-    const days = Math.floor(safeSeconds / SECONDS_PER_DAY);
-    const remAfterDays = safeSeconds % SECONDS_PER_DAY;
-    const hours = Math.floor(remAfterDays / SECONDS_PER_HOUR);
-    const remAfterHours = remAfterDays % SECONDS_PER_HOUR;
-    const minutes = Math.floor(remAfterHours / SECONDS_PER_MINUTE);
-    const seconds = remAfterHours % SECONDS_PER_MINUTE;
-
-    return { days, hours, minutes, seconds };
-  }
-
-  /**
-   * Formata a decomposição em string legível: "Xd Yh Zm Ws".
-   * @param {{ days: number, hours: number, minutes: number, seconds: number }} parts
-   * @returns {string}
-   */
-  function formatDHMS(parts) {
-    return `${parts.days}d ${parts.hours}h ${parts.minutes}m ${parts.seconds}s`;
-  }
-
-  /**
-   * Escapa caracteres HTML para evitar injeção na renderização de mensagens.
-   * @param {string} str
-   * @returns {string}
-   */
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  /**
-   * Renderiza mensagem de aviso ou erro na área de resultado.
-   * @param {string} title
-   * @param {string} description
-   */
-  function renderNotice(title, description) {
-    if (!resultAreaEl) {
-      return;
-    }
-
-    resultAreaEl.classList.remove('hidden');
-    resultAreaEl.innerHTML = `
-      <div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-amber-200">
-        <p class="font-semibold">${escapeHtml(title)}</p>
-        <p class="mt-1 text-sm text-amber-200/80">${escapeHtml(description)}</p>
-      </div>
-    `;
-  }
-
-  /**
-   * Calcula e exibe a média em dias e os detalhes da soma.
-   */
-  function calculateAndRenderAverage() {
-    try {
-      if (!textareaEl || !resultAreaEl) {
-        return;
-      }
-
-      const text = textareaEl.value || '';
-
-      if (!text.trim()) {
-        renderNotice(
-          'Nenhum texto informado',
-          'Cole ou digite algum conteúdo contendo durações (ex.: 77d 1h 30m 26s) e clique em "Gerar média".'
-        );
-        return;
-      }
-
-      const { entries, totalSeconds } = extractDurations(text);
-      const count = entries.length;
-
-      if (count === 0) {
-        renderNotice(
-          'Nenhuma duração encontrada',
-          'Não foi possível identificar padrões de tempo com "d", "h", "m" ou "s" no texto fornecido.'
-        );
-        return;
-      }
-
-      const averageSeconds = totalSeconds / count;
-      const averageDaysDecimal = averageSeconds / SECONDS_PER_DAY;
-      const averageParts = decomposeSeconds(averageSeconds);
-      const totalParts = decomposeSeconds(totalSeconds);
-
-      const formattedDecimalDays = averageDaysDecimal.toLocaleString('pt-BR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-
-      const formattedTotalDaysDecimal = (totalSeconds / SECONDS_PER_DAY).toLocaleString('pt-BR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
-
-      resultAreaEl.classList.remove('hidden');
-      resultAreaEl.innerHTML = `
-        <div class="flex flex-col gap-5">
-          <!-- Destaque principal: Média em dias -->
-          <div class="rounded-xl border border-emerald-500/30 bg-emerald-950/30 p-5">
-            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              Média de dias por registro
-            </p>
-            <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <span class="font-mono text-3xl font-extrabold text-white sm:text-4xl">
-                ${escapeHtml(formattedDecimalDays)} dias
-              </span>
-              <span class="font-mono text-base font-semibold text-emerald-300 sm:text-lg">
-                (${escapeHtml(formatDHMS(averageParts))})
-              </span>
-            </div>
-          </div>
-
-          <!-- Resumo complementar -->
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div class="rounded-lg border border-slate-800 bg-slate-900/90 p-3.5">
-              <p class="text-xs font-medium text-slate-400">Registros encontrados</p>
-              <p class="mt-1 font-mono text-lg font-bold text-slate-100">${count}</p>
-            </div>
-
-            <div class="rounded-lg border border-slate-800 bg-slate-900/90 p-3.5">
-              <p class="text-xs font-medium text-slate-400">Tempo total somado (d h m s)</p>
-              <p class="mt-1 font-mono text-sm font-semibold text-slate-100 sm:text-base">
-                ${escapeHtml(formatDHMS(totalParts))}
-              </p>
-            </div>
-
-            <div class="rounded-lg border border-slate-800 bg-slate-900/90 p-3.5">
-              <p class="text-xs font-medium text-slate-400">Tempo total em dias decimais</p>
-              <p class="mt-1 font-mono text-lg font-bold text-slate-100">
-                ${escapeHtml(formattedTotalDaysDecimal)} dias
-              </p>
-            </div>
-          </div>
-        </div>
-      `;
-    } catch (err) {
-      renderNotice(
-        'Erro ao processar os dados',
-        err && err.message ? err.message : 'Ocorreu um erro inesperado durante o cálculo.'
-      );
-    }
-  }
-
-  if (formEl) {
-    formEl.addEventListener('submit', function (event) {
-      event.preventDefault();
-      calculateAndRenderAverage();
+    records.push({
+      sei: matchedSei || "Não identificado",
+      rawTime,
+      totalSeconds,
     });
+
+    lastDurationEnd = durationIndex + match[0].length;
   }
 
-  window.addEventListener('DOMContentLoaded', calculateAndRenderAverage);
-})();
+  return records;
+}
+
+function renderReport(records) {
+  processTableBody.innerHTML = "";
+
+  let totalSeconds = 0;
+
+  records.forEach((item, idx) => {
+    totalSeconds += item.totalSeconds;
+
+    const tr = document.createElement("tr");
+
+    const tdIndex = document.createElement("td");
+    tdIndex.textContent = String(idx + 1);
+
+    const tdSei = document.createElement("td");
+    tdSei.textContent = item.sei;
+
+    const tdTime = document.createElement("td");
+    tdTime.textContent = item.rawTime;
+
+    tr.append(tdIndex, tdSei, tdTime);
+    processTableBody.appendChild(tr);
+  });
+
+  const count = records.length;
+  const totalDays = totalSeconds / SECONDS_PER_DAY;
+  const averageSeconds = totalSeconds / count;
+  const averageDays = totalDays / count;
+
+  reportCountBadge.textContent = `${count} ${count === 1 ? "processo" : "processos"}`;
+  totalProcessesCell.textContent = count.toLocaleString("pt-BR");
+  totalSecondsCell.textContent = `${totalSeconds.toLocaleString("pt-BR")} s`;
+  totalDaysCell.textContent = `${totalDays.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} dias`;
+
+  averageDaysValue.textContent = `${averageDays.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} dias`;
+
+  averageFormattedValue.textContent = `(${formatSecondsToDHMS(averageSeconds)})`;
+
+  errorMsg.classList.add("hidden");
+  reportSection.classList.remove("hidden");
+}
+
+calcBtn.addEventListener("click", () => {
+  const text = inputText.value.trim();
+
+  if (!text) {
+    reportSection.classList.add("hidden");
+    errorMsg.textContent =
+      "Cole os dados dos processos antes de gerar o relatório.";
+    errorMsg.classList.remove("hidden");
+    return;
+  }
+
+  const records = parseProcesses(text);
+
+  if (records.length === 0) {
+    reportSection.classList.add("hidden");
+    errorMsg.textContent =
+      "Nenhum tempo válido (ex: 77d 1h 30m 26s) foi encontrado no texto colado.";
+    errorMsg.classList.remove("hidden");
+    return;
+  }
+
+  renderReport(records);
+});
