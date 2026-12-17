@@ -1,79 +1,65 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Média de Tempo em Dias — Extrator Regex</title>
-  <!-- Carrega o Tailwind CSS para utilitários de layout responsivo -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <script>
-    // Configura famílias tipográficas no Tailwind CSS
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
-  <!-- Folha de estilos externa compatível com GitHub Pages -->
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body class="app-body min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-  <main class="app-container mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-center px-4 py-8 sm:px-6 lg:px-8">
-    <div class="app-card rounded-2xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl shadow-black/50 sm:p-8">
-      <!-- Cabeçalho minimalista -->
-      <header class="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <div>
-          <h1 class="text-xl font-bold tracking-tight text-white sm:text-2xl">
-            Média de Tempo em Dias
-          </h1>
-          <p class="text-sm text-slate-400">
-            Extração automática de dias, horas, minutos e segundos (<code class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-emerald-400">d h m s</code>) via Regex.
-          </p>
-        </div>
-        <span class="mt-2 inline-flex w-fit items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 font-mono text-xs font-medium text-emerald-300 sm:mt-0">
-          1 dia = 86.400s
-        </span>
-      </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Relatório de Média de Tempos — SEI</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <section class="input-section">
+        <textarea
+          id="inputText"
+          placeholder="Cole aqui os dados dos processos SEI com os respectivos tempos..."
+          aria-label="Área de texto para colar os processos e tempos"
+        ></textarea>
 
-      <!-- Formulário principal: textarea grande e botão verde "Gerar média" -->
-      <form id="duration-form" class="space-y-4" novalidate>
-        <div>
-          <label for="input-text" class="sr-only">Cole o texto com as durações</label>
-          <textarea
-            id="input-text"
-            rows="14"
-            placeholder="Cole aqui o texto contendo durações como 77d 1h 30m 26s, 71d 20m 38s, 4m 37s..."
-            class="duration-textarea w-full resize-y rounded-xl border border-slate-700/80 bg-slate-950/90 p-4 font-mono text-xs leading-relaxed text-slate-200 placeholder-slate-500 shadow-inner transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 sm:text-sm"
-          ></textarea>
+        <button id="calcBtn" type="button">Gerar média</button>
+        <p id="errorMsg" class="error-msg hidden" role="alert"></p>
+      </section>
+
+      <section id="reportSection" class="report hidden" aria-live="polite">
+        <header class="report-header">
+          <h2>Relatório de Tempos por Processo</h2>
+          <span id="reportCountBadge" class="badge"></span>
+        </header>
+
+        <div class="table-wrapper">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Processo SEI</th>
+                <th>Tempo (formato original)</th>
+              </tr>
+            </thead>
+            <tbody id="processTableBody"></tbody>
+            <tfoot>
+              <tr>
+                <th colspan="2">Número de processos</th>
+                <td id="totalProcessesCell"></td>
+              </tr>
+              <tr>
+                <th colspan="2">Total de segundos</th>
+                <td id="totalSecondsCell"></td>
+              </tr>
+              <tr>
+                <th colspan="2">Total de dias</th>
+                <td id="totalDaysCell"></td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
 
-        <button
-          id="generate-btn"
-          type="submit"
-          class="generate-btn w-full cursor-pointer rounded-xl bg-emerald-600 px-6 py-4 text-base font-bold tracking-wide text-white shadow-lg shadow-emerald-950/60 transition hover:bg-emerald-500 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-slate-900 sm:text-lg"
-        >
-          Gerar média
-        </button>
-      </form>
+        <div class="highlight-average">
+          <span class="highlight-label">Média de dias</span>
+          <strong id="averageDaysValue" class="highlight-value"></strong>
+          <span id="averageFormattedValue" class="highlight-sub"></span>
+        </div>
+      </section>
+    </main>
 
-      <!-- Área de resultados -->
-      <section
-        id="result-area"
-        aria-live="polite"
-        class="result-panel mt-6 hidden rounded-xl border border-slate-800 bg-slate-950/75 p-5 sm:p-6"
-      ></section>
-    </div>
-  </main>
-
-  <!-- Script externo com extração via regex e cálculo da média -->
-  <script src="script.js" defer></script>
-</body>
+    <script src="script.js"></script>
+  </body>
 </html>
